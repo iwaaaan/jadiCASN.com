@@ -1,86 +1,87 @@
-# mauCASN.com — Platform Persiapan SKD CPNS Nonprofit (V1)
+# jadiCASN.com — Platform Latihan & Simulasi CAT SKD CPNS
 
-`mauCASN.com` adalah platform latihan soal harian dan simulasi ujian **Computer Assisted Test (CAT) Seleksi Kompetensi Dasar (SKD) CPNS** yang dibangun menggunakan **Goravel (`v1.18.1`)** dan **PostgreSQL** dengan arsitektur **API-First (`/api/v1/...`)** serta aplikasi web client-side terintegrasi di `public/` (mengadaptasi sistem desain `--td-*` `TryoutDaily`).
+`jadicasn.com` adalah platform persiapan **Seleksi Kompetensi Dasar (SKD) CPNS** berbasis **Goravel (`v1.18.1`)**, **PostgreSQL**, dan **React + Vite + Tailwind + ReUI** dengan arsitektur **API-First (`/api/v1`)**.
 
-## Fitur Utama V1 (100% Gratis / Akses Tanpa Kuota)
-
-- **Engine `Assessment` Terpadu**: Melayani Kuis Harian (10 soal, 15 menit, reset harian pukul `00:00 WIB`) dan Simulasi Tryout CAT SKD penuh (110 soal: 30 TWK, 35 TIU, 45 TKP dalam 100 menit).
-- **Penilaian & Kelulusan Standar BKN**:
-  - **TWK**: Benar `+5`, salah/kosong `0` (Passing Grade `65`)
-  - **TIU**: Benar `+5`, salah/kosong `0` (Passing Grade `80`)
-  - **TKP**: Bobot bertingkat `1–5` (Passing Grade `166`)
-- **Timer Otoritatif Server & Batch Auto-Save**: Jawaban ditampung di `localStorage` klien dan disinkronisasi secara periodik lewat *batch UPSERT* (`PATCH /api/v1/attempts/{uuid}/answers`) dengan *lazy expiration* otomatis di server.
-- **Keamanan Anti-Scraping**: Payload sesi ujian aktif (`in_progress`) tidak pernah menyertakan bobot nilai, kunci jawaban, atau teks pembahasan; pembahasan baru dibuka setelah ujian berstatus `completed`.
-- **Peringkat Global Standar Tie-Breaker BKN**: Hanya menghitung **percobaan pertama yang selesai** per paket ujian (pengerjaan ulang/*re-test* dicatat sebagai latihan mandiri), diurutkan menurut: `Status Lulus PG` → `Skor Total` → `Skor TKP` → `Skor TIU` → `Skor TWK` → `Durasi Tercepat`, dilengkapi fitur penyamaran nama peserta (`is_name_masked`).
-- **Materi SKD HOTS & Progres Baca**: Modul ringkasan konsep TWK, TIU, dan TKP berformat Markdown dengan penanda selesai (*completion toggle*).
-- **CLI Impor Bank Soal JSON + Mirroring Gambar**: Perintah `artisan import:questions` memvalidasi berkas JSON (termasuk peta `points` 1–5 TKP dan gambar opsi figural TIU) secara idempoten (berbasis SHA-256) serta menyalin gambar eksternal ke penyimpanan lokal `storage/app/public/questions/`.
+> **Terakhir diverifikasi:** 13 Desember 2026 (`routes/api.go`, `routes/web.go`, `bootstrap/migrations.go`, `src/`).
 
 ---
 
-## Prasyarat & Instalasi Lokal
+## Fitur Utama
 
-1. **Go** `>= 1.25` dan **PostgreSQL** aktif di mesin lokal.
-2. Buat database pengembangan (misalnya `maucasn_dev`) dan sesuaikan variabel koneksi PostgreSQL di `.env` bila berbeda dari default lokal:
-   - `DB_CONNECTION=postgres`
-   - `DB_HOST=127.0.0.1`
-   - `DB_PORT=5432`
-   - `DB_DATABASE=maucasn_dev`
-   - `DB_USERNAME=<postgres_user>`
-   - `DB_PASSWORD=<postgres_password>`
-   - `DB_SSLMODE=disable`
-   - `LOG_FORMAT=json`
-   - `HTTP_REQUEST_TIMEOUT=15`
-3. Bangkitkan kunci aplikasi & JWT secret:
+- **Tryout CAT SKD (`#/cat`, `#/ujian/:uuid`)**
+  - Paket simulasi penuh 110 soal (`30 TWK`, `35 TIU`, `45 TKP`) dalam 100 menit dengan passing grade BKN (`TWK 65`, `TIU 80`, `TKP 166`).
+  - Pengelompokan **Seri VR** & **Seri PA**, filter cepat (`Semua`, `Seri VR`, `Seri PA`, `Belum Dikerjakan`), dan banner format standar terpusat.
+  - Timer otoritatif server, autosave tahan gangguan koneksi, anti-scraping (kunci/bobot/pembahasan ditahan sampai status `completed`), serta pop-up himbauan pelaporan **Soal Rusak** sebelum Soal No. 1.
+- **Kuis Harian (`#/harian`)** — Latihan harian singkat yang di-reset pukul `00:00 WIB` (`Asia/Jakarta`).
+- **Drilling Soal (`#/drilling`, `#/drilling/:uuid`)** — Latihan fokus subtes & topik (`questions.category`), mode sumber soal (`random`, `unseen_first`, `wrong_only`), jumlah soal (`5–100`), durasi (`1–120` menit), statistik per topik, dan pembahasan.
+- **Analisis Hasil Belajar (`#/analisis`)** — Agregasi lintas aktivitas (`all`, `cat_tryout`, `daily_quiz`, `drilling`), filter `official_only`, akurasi **TKP** berbasis bobot poin (`score_earned / (total * 5)`), distribusi jawaban, tren skor 20 sesi terakhir, dan rekomendasi fokus prioritas yang terhubung langsung ke `#/drilling`.
+- **Onboarding 2 Langkah (`#/onboarding`)** — Input **Kecamatan Domisili** (indeks 7.215 kecamatan di `storage/reference/kecamatan.json`) yang otomatis mengisi kota/kabupaten & provinsi, serta pencarian **Formasi CASN 2026** (30.695 formasi di tabel `formations`) dengan opsi isi manual.
+- **Peringkat & Riwayat (`#/peringkat`, `#/riwayat`, `#/pembahasan/:uuid`)** — Peringkat percobaan resmi pertama (`is_official_ranking`) dengan tie-breaker standar BKN (`Lulus PG` → `Total` → `TKP` → `TIU` → `TWK` → `Durasi`) dan opsi penyamaran nama.
+- **Materi SKD (`#/materi`)** — Ringkasan materi TWK, TIU, TKP berformat Markdown dengan pelacakan progres baca.
+- **Bantuan & Kritik/Saran (`#/bantuan`, `#/kritik-saran`)** — FAQ interaktif, tiket bantuan, dan formulir kritik/saran terpadu (`support_tickets`).
+- **Panel Admin (`#/admin/users`, `#/admin/reports`)** — Manajemen akun (aktif/nonaktif, ubah role, kontrol pendaftaran `open`/`allowlist`, kolom **Terakhir Mengakses**, drawer **Detail Progres Tryout**), dan moderasi laporan soal rusak.
+- **PWA & Keamanan** — Manifest & service worker dengan tema putih bersih (`theme_color: #ffffff`), prompt pasang dari atas layar, `Google OAuth` ber-`state` CSPRNG, **single-session enforcement** (`active_token_hash`), header keamanan (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`), CORS terbatas domain resmi, dan data referensi non-publik di belakang JWT.
+
+---
+
+## Ringkasan Dokumentasi
+
+| Dokumen | Deskripsi |
+| :--- | :--- |
+| [docs/README.md](./docs/README.md) | Indeks dokumentasi proyek |
+| [docs/architecture.md](./docs/architecture.md) | Arsitektur backend, skema database, keamanan, dan alur frontend |
+| [docs/deployment.md](./docs/deployment.md) | Panduan build, migrasi, impor dataset, dan prosedur deploy produksi |
+
+---
+
+## Instalasi Lokal Singkat
+
+1. **Prasyarat**: Go `>= 1.25`, Node.js `>= 20`, dan PostgreSQL.
+2. Siapkan `.env` dari `.env.example` (jangan commit `.env`).
+3. Generate key & secret, jalankan migrasi & seed materi:
    ```bash
    go run . artisan key:generate
    go run . artisan jwt:secret
-   ```
-4. Jalankan migrasi skema PostgreSQL dan semai modul Materi SKD HOTS:
-   ```bash
    go run . artisan migrate
    go run . artisan materials:seed
    ```
-5. Impor bank soal JSON (mendukung `--dry-run`, `--tryout-slug`, `--tryout-title`, dan `--skip-images`):
+4. Impor data soal & formasi (opsional untuk pengembangan):
    ```bash
-   go run . artisan import:questions /path/ke/alfaiz_skd_part39.json --tryout-slug=tryout-skd-part-39 --tryout-title="Simulasi Tryout CAT SKD — Paket 39"
+   go run . artisan import:questions /path/ke/file.json --tryout-slug=contoh-1 --tryout-title="Tryout Contoh"
+   go run . artisan import:formations dataset/2026/formasi-all.json
    ```
-6. Jalankan server aplikasi (default `http://127.0.0.1:3000`):
+5. Build frontend dan jalankan server:
    ```bash
+   npm install && npm run build
    go run .
    ```
 
 ---
 
-## Ringkasan Kontrak REST API (`/api/v1`)
+## Ringkasan REST API (`/api/v1`)
 
-| Method & Endpoint | Autentikasi | Deskripsi |
+| Grup | Endpoint | Auth |
 | :--- | :--- | :--- |
-| `GET /api/v1/health` | Publik | Pemeriksaan status layanan API |
-| `POST /api/v1/auth/register` | Publik | Registrasi akun peserta baru & terbitkan Bearer JWT |
-| `POST /api/v1/auth/login` | Publik | Login email/password & terbitkan Bearer JWT |
-| `POST /api/v1/auth/refresh` | Bearer JWT | Perbarui token dalam jendela `JWT_REFRESH_TTL` |
-| `POST /api/v1/auth/logout` | Bearer JWT | Akhiri sesi token |
-| `GET /api/v1/me` & `PATCH /api/v1/me` | Bearer JWT | Profil peserta, ubah password, & toggle `is_name_masked` |
-| `GET /api/v1/dashboard` | Bearer JWT | Metrik ringkasan belajar, kesiapan TWK/TIU/TKP, & 5 riwayat terbaru |
-| `GET /api/v1/daily-quiz/today` | Bearer JWT | Kuis Harian 10 soal tanggal berjalan (`Asia/Jakarta`) |
-| `GET /api/v1/tryouts` & `GET /api/v1/tryouts/{slug}` | Bearer JWT | Katalog dan detail paket Tryout CAT 110 soal |
-| `POST /api/v1/assessments/{slug}/attempts` | Bearer JWT | Mulai percobaan baru atau lanjutkan sesi aktif |
-| `GET /api/v1/attempts/{uuid}` | Bearer JWT | Ambil soal sesi aktif (tanpa kunci jawaban & pembahasan) |
-| `PATCH /api/v1/attempts/{uuid}/answers` | Bearer JWT | *Batch UPSERT* pilihan jawaban & tanda *ragu-ragu* |
-| `POST /api/v1/attempts/{uuid}/submit` | Bearer JWT | Kumpulkan jawaban & hitung skor TWK/TIU/TKP + Passing Grade |
-| `GET /api/v1/attempts/{uuid}/review` | Bearer JWT | Pembahasan lengkap & bobot tiap opsi (khusus sesi `completed`) |
-| `GET /api/v1/history` | Bearer JWT | Riwayat ujian selesai & latihan ulang (*re-test*) |
-| `GET /api/v1/assessments/{slug}/leaderboard` | Bearer JWT | Peringkat Global Nasional berstandar *tie-breaker* BKN |
-| `GET /api/v1/materials` & `GET /api/v1/materials/{slug}` | Bearer JWT | Daftar modul & isi topik Materi SKD HOTS |
-| `POST /api/v1/materials/{slug}/toggle-complete` | Bearer JWT | Tandai/batalkan selesai baca topik materi |
+| **Health** | `GET /health` | Publik |
+| **Auth** | `POST /auth/register`, `POST /auth/login`, `GET /auth/providers`, `GET /auth/google`, `GET /auth/google/callback`, `POST /auth/refresh` | Publik / Refresh |
+| **Profil** | `POST /auth/logout`, `GET /me`, `PATCH /me`, `POST /me/avatar`, `DELETE /me/avatar` | Bearer JWT |
+| **Dashboard & Analitik** | `GET /dashboard`, `GET /analytics?scope=...&official_only=...` | Bearer JWT |
+| **Tryout & Kuis** | `GET /daily-quiz/today`, `GET /daily-quizzes/today`, `GET /tryouts`, `GET /tryouts/{slug}`, `POST /assessments/{slug}/attempts`, `GET /assessments/{slug}/leaderboard` | Bearer JWT |
+| **Sesi Ujian** | `GET /attempts/{uuid}`, `PATCH /attempts/{uuid}/answers`, `POST /attempts/{uuid}/submit`, `GET /attempts/{uuid}/review`, `GET /history` | Bearer JWT |
+| **Drilling** | `GET /drilling/topics`, `POST /drilling/sessions`, `GET /drilling/sessions/{uuid}`, `PATCH /drilling/sessions/{uuid}/answers`, `POST /drilling/sessions/{uuid}/submit`, `GET /drilling/sessions/{uuid}/review` | Bearer JWT |
+| **Referensi & Formasi** | `GET /formasi`, `GET /formasi/{id}`, `GET /reference/kecamatan?q=...`, `GET /reference/education` | Bearer JWT |
+| **Materi, Laporan & Bantuan** | `GET /materials`, `GET /materials/{slug}`, `POST /materials/{slug}/toggle-complete`, `POST /questions/{id}/report`, `GET /support`, `POST /support` | Bearer JWT |
+| **Admin** | `GET /admin/users`, `GET /admin/users/{id}/summary`, `PATCH /admin/users/{id}/status`, `PATCH /admin/users/{id}/role`, `GET /admin/registration-settings`, `PATCH /admin/registration-settings`, `POST /admin/allowed-emails`, `DELETE /admin/allowed-emails/{id}`, `GET /admin/question-reports`, `PATCH /admin/question-reports/{id}`, `PATCH /admin/questions/{id}` | JWT + Admin |
 
 ---
 
-## Menjalankan Pengujian Otomatis
+## Verifikasi & Pengujian
 
 ```bash
 go vet ./...
-DB_DATABASE=maucasn_test go test -v ./tests/...
+go test -v ./app/models
+go test -v ./tests/feature -run TestDrillingTestSuite
+go test -v ./tests/feature -run TestAnalyticsTestSuite
+go test -v ./tests/feature -run TestSupportTestSuite
+npm run build
 ```
-
-Dokumen arsitektur dan spesifikasi lengkap tersedia di [docs/designs/maucasn_v1.md](./docs/designs/maucasn_v1.md).
