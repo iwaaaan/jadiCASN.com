@@ -23,10 +23,10 @@ func (r *M20261213000018AddOnboardingFieldsToUsersTable) Up() error {
 		ADD COLUMN IF NOT EXISTS target_jabatan VARCHAR(150) NOT NULL DEFAULT '',
 		ADD COLUMN IF NOT EXISTS onboarding_completed_at TIMESTAMPTZ NULL;
 
-		-- Existing users registered before onboarding rollout are marked completed so they are not locked out.
+		-- Only admins bypass onboarding by default; non-admin users with empty biodata must complete onboarding.
 		UPDATE users
 		SET onboarding_completed_at = COALESCE(created_at, NOW())
-		WHERE onboarding_completed_at IS NULL;
+		WHERE role = 'admin' AND onboarding_completed_at IS NULL;
 	`)
 }
 

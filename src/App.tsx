@@ -74,11 +74,9 @@ export function App() {
   );
 
   const isAuthed = Boolean(getToken() && user);
-  const needsOnboarding =
-    isAuthed &&
-    user?.role !== "admin" &&
-    user?.onboarding_step !== "completed" &&
-    !user?.onboarding_completed_at;
+  const isUserIncomplete = (u: User | null | undefined) =>
+    Boolean(u && u.role !== "admin" && (u.onboarding_step !== "completed" || !u.onboarding_completed_at));
+  const needsOnboarding = isAuthed && isUserIncomplete(user);
 
   useEffect(() => {
     const googleToken = query.get("google_token");
@@ -114,11 +112,7 @@ export function App() {
           setAuthSession(googleToken, me);
           setUser(me);
           toast.success(`Selamat datang, ${me.name}!`);
-          const mustOnboard =
-            me.role !== "admin" &&
-            me.onboarding_step !== "completed" &&
-            !me.onboarding_completed_at;
-          navigate(mustOnboard ? "#/onboarding" : "#/dashboard");
+          navigate(isUserIncomplete(me) ? "#/onboarding" : "#/dashboard");
         })
         .catch(() => {
           if (!active) return;
@@ -147,7 +141,12 @@ export function App() {
       if (checking || !getToken()) return;
       checking = true;
       try {
-        await apiRequest("/me");
+        const me = await apiRequest<User>("/me");
+        const token = getToken();
+        if (token && me) {
+          setAuthSession(token, me);
+          setUser(me);
+        }
       } catch {
         // apiRequest handles 401 SESSION_REVOKED -> clearAuthSession + redirect
       } finally {
@@ -174,6 +173,7 @@ export function App() {
   }, [isAuthed]);
 
   useEffect(() => {
+    if (query.has("google_token") || query.has("google_error")) return;
     if (!isAuthed && route !== "home" && route !== "login" && route !== "register") {
       navigate("#/");
     } else if (needsOnboarding && route !== "onboarding") {
@@ -185,7 +185,7 @@ export function App() {
     ) {
       navigate("#/dashboard");
     }
-  }, [isAuthed, needsOnboarding, navigate, route]);
+  }, [isAuthed, needsOnboarding, navigate, query, route]);
 
   const handleLogout = useCallback(async () => {
     try {
@@ -220,7 +220,7 @@ export function App() {
         <RegisterPage
           onSuccess={(u) => {
             setUser(u);
-            navigate("#/dashboard");
+            navigate(isUserIncomplete(u) ? "#/onboarding" : "#/dashboard");
           }}
         />
       );
@@ -229,7 +229,7 @@ export function App() {
         <LoginPage
           onSuccess={(u) => {
             setUser(u);
-            navigate("#/dashboard");
+            navigate(isUserIncomplete(u) ? "#/onboarding" : "#/dashboard");
           }}
         />
       );

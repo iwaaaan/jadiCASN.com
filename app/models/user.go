@@ -36,7 +36,7 @@ func (u *User) TableName() string {
 
 // OnboardingStep returns "profile", "target_formation", or "completed".
 func (u *User) OnboardingStep() string {
-	if u.Role == "admin" || u.OnboardingCompletedAt != nil {
+	if u.Role == "admin" {
 		return "completed"
 	}
 	if strings.TrimSpace(u.PhoneWA) == "" ||
@@ -48,7 +48,12 @@ func (u *User) OnboardingStep() string {
 		u.GraduationYear == 0 {
 		return "profile"
 	}
-	return "target_formation"
+	if strings.TrimSpace(u.TargetInstansi) == "" ||
+		strings.TrimSpace(u.TargetJabatan) == "" ||
+		u.OnboardingCompletedAt == nil {
+		return "target_formation"
+	}
+	return "completed"
 }
 
 // DisplayName returns a privacy-masked name when IsNameMasked is enabled.
