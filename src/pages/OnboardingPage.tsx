@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { apiRequest, getToken, setAuthSession } from "@/lib/api";
-import type { User } from "@/types/api";
+import type { FormationListResponse, User } from "@/types/api";
 import { Alert, AlertDescription } from "@/components/reui/alert";
 import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,9 @@ export function OnboardingPage({
   // Step 2: Formasi Target
   const [targetInstansi, setTargetInstansi] = useState(user.target_instansi || "");
   const [targetJabatan, setTargetJabatan] = useState(user.target_jabatan || "");
+  const [formationQuery, setFormationQuery] = useState("");
+  const [formationResults, setFormationResults] = useState<FormationListResponse["formations"]>([]);
+  const [searchingFormations, setSearchingFormations] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -91,6 +94,35 @@ export function OnboardingPage({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (step !== 2) return;
+    const q = formationQuery.trim() || studyProgram.trim();
+    if (q.length < 2) {
+      setFormationResults([]);
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setSearchingFormations(true);
+      apiRequest<FormationListResponse>(
+        `/formasi?q=${encodeURIComponent(q)}&per_page=8`
+      )
+        .then((res) => {
+          if (active) setFormationResults(res.formations || []);
+        })
+        .catch(() => {
+          if (active) setFormationResults([]);
+        })
+        .finally(() => {
+          if (active) setSearchingFormations(false);
+        });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [step, formationQuery, studyProgram]);
 
   const selectedProvince = wilayah.find((p) => p.name === domicileProvince);
   const availableRegencies = selectedProvince?.regencies ?? [];
@@ -197,6 +229,39 @@ export function OnboardingPage({
                     <AlertDescription>{error}</AlertDescription>
                   </Alert>
                 )}
+
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="ob-search-formasi">Cari Formasi CASN 2026 (Opsional)</Label>
+                  <Input
+                    id="ob-search-formasi"
+                    value={formationQuery}
+                    onChange={(e) => setFormationQuery(e.target.value)}
+                    placeholder="Ketik jabatan, instansi, atau jurusan untuk pilih cepat"
+                  />
+                  {searchingFormations && (
+                    <span className="text-xs text-muted-foreground">Mencari formasi...</span>
+                  )}
+                  {!searchingFormations && formationResults.length > 0 && (
+                    <div className="flex max-h-44 flex-col gap-1 overflow-y-auto rounded-md border p-1.5">
+                      {formationResults.map((f) => (
+                        <button
+                          key={f.external_id}
+                          type="button"
+                          onClick={() => {
+                            setTargetInstansi(f.instansi);
+                            setTargetJabatan(f.nama_jabatan);
+                          }}
+                          className="flex flex-col gap-0.5 rounded px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted"
+                        >
+                          <span className="font-medium text-foreground">{f.nama_jabatan}</span>
+                          <span className="text-muted-foreground">
+                            {f.instansi} · {f.lokasi_formasi} ({f.jumlah} kuota)
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="ob-name">Nama Lengkap</Label>
@@ -386,6 +451,39 @@ export function OnboardingPage({
                     <AlertDescription>{error}</AlertDescription>
                   </Alert>
                 )}
+
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="ob-search-formasi">Cari Formasi CASN 2026 (Opsional)</Label>
+                  <Input
+                    id="ob-search-formasi"
+                    value={formationQuery}
+                    onChange={(e) => setFormationQuery(e.target.value)}
+                    placeholder="Ketik jabatan, instansi, atau jurusan untuk pilih cepat"
+                  />
+                  {searchingFormations && (
+                    <span className="text-xs text-muted-foreground">Mencari formasi...</span>
+                  )}
+                  {!searchingFormations && formationResults.length > 0 && (
+                    <div className="flex max-h-44 flex-col gap-1 overflow-y-auto rounded-md border p-1.5">
+                      {formationResults.map((f) => (
+                        <button
+                          key={f.external_id}
+                          type="button"
+                          onClick={() => {
+                            setTargetInstansi(f.instansi);
+                            setTargetJabatan(f.nama_jabatan);
+                          }}
+                          className="flex flex-col gap-0.5 rounded px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted"
+                        >
+                          <span className="font-medium text-foreground">{f.nama_jabatan}</span>
+                          <span className="text-muted-foreground">
+                            {f.instansi} · {f.lokasi_formasi} ({f.jumlah} kuota)
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="ob-instansi">Instansi Target</Label>

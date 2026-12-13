@@ -19,6 +19,26 @@ export interface User {
   created_at?: string;
 }
 
+export interface FormationItem {
+  id: number;
+  external_id: string;
+  instansi: string;
+  jenis_pengadaan: string;
+  jenis_formasi: string;
+  nama_jabatan: string;
+  group_pendidikan: string;
+  nama_pendidikan: string;
+  lokasi_formasi: string;
+  jumlah: number;
+}
+
+export interface FormationListResponse {
+  formations: FormationItem[];
+  total: number;
+  page: number;
+  per_page: number;
+}
+
 export interface AdminUserStats {
   total_users: number;
   active_users: number;

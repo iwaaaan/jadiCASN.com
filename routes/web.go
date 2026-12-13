@@ -39,5 +39,6 @@ func Web() {
 	})
 
 	facades.Route().Static("assets", "./public/assets")
+	facades.Route().Static("data", "./public/data")
 	facades.Route().Static("storage", "./storage/app/public")
 }
