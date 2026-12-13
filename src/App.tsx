@@ -160,6 +160,7 @@ export function App() {
     };
     window.addEventListener("focus", onFocusOrVisible);
     document.addEventListener("visibilitychange", onFocusOrVisible);
+    void verifyActiveSession();
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void verifyActiveSession();
