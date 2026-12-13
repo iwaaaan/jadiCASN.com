@@ -1,0 +1,32 @@
+{
+  "name": "jadiCASN — Latihan & Simulasi CAT SKD CPNS",
+  "short_name": "jadiCASN",
+  "description": "Platform latihan soal SKD CPNS, Kuis Harian, dan Simulasi Tryout CAT BKN 110 soal.",
+  "start_url": "/#/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#2d3e99",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

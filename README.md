@@ -1,99 +1,86 @@
-<div align="center">
+# mauCASN.com — Platform Persiapan SKD CPNS Nonprofit (V1)
 
-<img src="https://www.goravel.dev/logo.png?v=1.14.x" width="300" alt="Logo">
+`mauCASN.com` adalah platform latihan soal harian dan simulasi ujian **Computer Assisted Test (CAT) Seleksi Kompetensi Dasar (SKD) CPNS** yang dibangun menggunakan **Goravel (`v1.18.1`)** dan **PostgreSQL** dengan arsitektur **API-First (`/api/v1/...`)** serta aplikasi web client-side terintegrasi di `public/` (mengadaptasi sistem desain `--td-*` `TryoutDaily`).
 
-[![Doc](https://pkg.go.dev/badge/github.com/goravel/framework)](https://pkg.go.dev/github.com/goravel/framework)
-[![Go](https://img.shields.io/github/go-mod/go-version/goravel/framework)](https://go.dev/)
-[![Release](https://img.shields.io/github/release/goravel/framework.svg)](https://github.com/goravel/framework/releases)
-[![Test](https://github.com/goravel/framework/actions/workflows/test.yml/badge.svg)](https://github.com/goravel/framework/actions)
-[![Report Card](https://goreportcard.com/badge/github.com/goravel/framework)](https://goreportcard.com/report/github.com/goravel/framework)
-[![Codecov](https://codecov.io/gh/goravel/framework/branch/master/graph/badge.svg)](https://codecov.io/gh/goravel/framework)
-![License](https://img.shields.io/github/license/goravel/framework)
+## Fitur Utama V1 (100% Gratis / Akses Tanpa Kuota)
 
-</div>
+- **Engine `Assessment` Terpadu**: Melayani Kuis Harian (10 soal, 15 menit, reset harian pukul `00:00 WIB`) dan Simulasi Tryout CAT SKD penuh (110 soal: 30 TWK, 35 TIU, 45 TKP dalam 100 menit).
+- **Penilaian & Kelulusan Standar BKN**:
+  - **TWK**: Benar `+5`, salah/kosong `0` (Passing Grade `65`)
+  - **TIU**: Benar `+5`, salah/kosong `0` (Passing Grade `80`)
+  - **TKP**: Bobot bertingkat `1–5` (Passing Grade `166`)
+- **Timer Otoritatif Server & Batch Auto-Save**: Jawaban ditampung di `localStorage` klien dan disinkronisasi secara periodik lewat *batch UPSERT* (`PATCH /api/v1/attempts/{uuid}/answers`) dengan *lazy expiration* otomatis di server.
+- **Keamanan Anti-Scraping**: Payload sesi ujian aktif (`in_progress`) tidak pernah menyertakan bobot nilai, kunci jawaban, atau teks pembahasan; pembahasan baru dibuka setelah ujian berstatus `completed`.
+- **Peringkat Global Standar Tie-Breaker BKN**: Hanya menghitung **percobaan pertama yang selesai** per paket ujian (pengerjaan ulang/*re-test* dicatat sebagai latihan mandiri), diurutkan menurut: `Status Lulus PG` → `Skor Total` → `Skor TKP` → `Skor TIU` → `Skor TWK` → `Durasi Tercepat`, dilengkapi fitur penyamaran nama peserta (`is_name_masked`).
+- **Materi SKD HOTS & Progres Baca**: Modul ringkasan konsep TWK, TIU, dan TKP berformat Markdown dengan penanda selesai (*completion toggle*).
+- **CLI Impor Bank Soal JSON + Mirroring Gambar**: Perintah `artisan import:questions` memvalidasi berkas JSON (termasuk peta `points` 1–5 TKP dan gambar opsi figural TIU) secara idempoten (berbasis SHA-256) serta menyalin gambar eksternal ke penyimpanan lokal `storage/app/public/questions/`.
 
-English | [中文](./README_zh.md)
+---
 
-## About Goravel
+## Prasyarat & Instalasi Lokal
 
-Goravel is a full-featured, scalable web application framework that provides a starting scaffold to help Gophers quickly build their applications.
+1. **Go** `>= 1.25` dan **PostgreSQL** aktif di mesin lokal.
+2. Buat database pengembangan (misalnya `maucasn_dev`) dan sesuaikan variabel koneksi PostgreSQL di `.env` bila berbeda dari default lokal:
+   - `DB_CONNECTION=postgres`
+   - `DB_HOST=127.0.0.1`
+   - `DB_PORT=5432`
+   - `DB_DATABASE=maucasn_dev`
+   - `DB_USERNAME=<postgres_user>`
+   - `DB_PASSWORD=<postgres_password>`
+   - `DB_SSLMODE=disable`
+   - `LOG_FORMAT=json`
+   - `HTTP_REQUEST_TIMEOUT=15`
+3. Bangkitkan kunci aplikasi & JWT secret:
+   ```bash
+   go run . artisan key:generate
+   go run . artisan jwt:secret
+   ```
+4. Jalankan migrasi skema PostgreSQL dan semai modul Materi SKD HOTS:
+   ```bash
+   go run . artisan migrate
+   go run . artisan materials:seed
+   ```
+5. Impor bank soal JSON (mendukung `--dry-run`, `--tryout-slug`, `--tryout-title`, dan `--skip-images`):
+   ```bash
+   go run . artisan import:questions /path/ke/alfaiz_skd_part39.json --tryout-slug=tryout-skd-part-39 --tryout-title="Simulasi Tryout CAT SKD — Paket 39"
+   ```
+6. Jalankan server aplikasi (default `http://127.0.0.1:3000`):
+   ```bash
+   go run .
+   ```
 
-The framework style is consistent with [Laravel](https://laravel.com/), so PHP developers don’t need to learn a new framework and can still enjoy playing around with Golang, in tribute to Laravel!
+---
 
-We welcome stars, PRs, and issues!
+## Ringkasan Kontrak REST API (`/api/v1`)
 
-## Documentation
+| Method & Endpoint | Autentikasi | Deskripsi |
+| :--- | :--- | :--- |
+| `GET /api/v1/health` | Publik | Pemeriksaan status layanan API |
+| `POST /api/v1/auth/register` | Publik | Registrasi akun peserta baru & terbitkan Bearer JWT |
+| `POST /api/v1/auth/login` | Publik | Login email/password & terbitkan Bearer JWT |
+| `POST /api/v1/auth/refresh` | Bearer JWT | Perbarui token dalam jendela `JWT_REFRESH_TTL` |
+| `POST /api/v1/auth/logout` | Bearer JWT | Akhiri sesi token |
+| `GET /api/v1/me` & `PATCH /api/v1/me` | Bearer JWT | Profil peserta, ubah password, & toggle `is_name_masked` |
+| `GET /api/v1/dashboard` | Bearer JWT | Metrik ringkasan belajar, kesiapan TWK/TIU/TKP, & 5 riwayat terbaru |
+| `GET /api/v1/daily-quiz/today` | Bearer JWT | Kuis Harian 10 soal tanggal berjalan (`Asia/Jakarta`) |
+| `GET /api/v1/tryouts` & `GET /api/v1/tryouts/{slug}` | Bearer JWT | Katalog dan detail paket Tryout CAT 110 soal |
+| `POST /api/v1/assessments/{slug}/attempts` | Bearer JWT | Mulai percobaan baru atau lanjutkan sesi aktif |
+| `GET /api/v1/attempts/{uuid}` | Bearer JWT | Ambil soal sesi aktif (tanpa kunci jawaban & pembahasan) |
+| `PATCH /api/v1/attempts/{uuid}/answers` | Bearer JWT | *Batch UPSERT* pilihan jawaban & tanda *ragu-ragu* |
+| `POST /api/v1/attempts/{uuid}/submit` | Bearer JWT | Kumpulkan jawaban & hitung skor TWK/TIU/TKP + Passing Grade |
+| `GET /api/v1/attempts/{uuid}/review` | Bearer JWT | Pembahasan lengkap & bobot tiap opsi (khusus sesi `completed`) |
+| `GET /api/v1/history` | Bearer JWT | Riwayat ujian selesai & latihan ulang (*re-test*) |
+| `GET /api/v1/assessments/{slug}/leaderboard` | Bearer JWT | Peringkat Global Nasional berstandar *tie-breaker* BKN |
+| `GET /api/v1/materials` & `GET /api/v1/materials/{slug}` | Bearer JWT | Daftar modul & isi topik Materi SKD HOTS |
+| `POST /api/v1/materials/{slug}/toggle-complete` | Bearer JWT | Tandai/batalkan selesai baca topik materi |
 
-Online documentation [https://www.goravel.dev](https://www.goravel.dev)
+---
 
-Example [https://github.com/goravel/example](https://github.com/goravel/example)
+## Menjalankan Pengujian Otomatis
 
-> To optimize the documentation, please submit a PR to the documentation
-> repository [https://github.com/goravel/docs](https://github.com/goravel/docs)
+```bash
+go vet ./...
+DB_DATABASE=maucasn_test go test -v ./tests/...
+```
 
-## Main Features
-
-| Module Name | Description |
-|-------------|-------------|
-| [Artisan Console](https://www.goravel.dev/digging-deeper/artisan-console.html) | CLI command-line interface for application management and automation |
-| [Authentication](https://www.goravel.dev/security/authentication.html) | User identity verification with JWT and Session drivers |
-| [Authorization](https://www.goravel.dev/security/authorization.html) | Permission-based access control using policies and gates |
-| [Cache](https://www.goravel.dev/digging-deeper/cache.html) | Store and retrieve data using memory, Redis, or custom drivers |
-| [Carbon](https://www.goravel.dev/digging-deeper/helpers.html) | Helper functions for date and time manipulation |
-| [Config](https://www.goravel.dev/getting-started/configuration.html) | Application configuration management from files and environment |
-| [Crypt](https://www.goravel.dev/security/encryption.html) | Secure data encryption and decryption utilities |
-| [DB](https://www.goravel.dev/database/getting-started.html) | Database query builder |
-| [Event](https://www.goravel.dev/digging-deeper/event.html) | Application event dispatching and listening system |
-| [Factory](https://www.goravel.dev/orm/factories.html) | Generate fake model data for testing purposes |
-| [FileStorage](https://www.goravel.dev/digging-deeper/filesystem.html) | File upload, download, and storage across multiple drivers |
-| [Grpc](https://www.goravel.dev/the-basics/grpc.html) | High-performance gRPC server and client implementation |
-| [Hash](https://www.goravel.dev/security/hashing.html) | Secure password hashing |
-| [Http](https://www.goravel.dev/the-basics/routing.html) | HTTP routing, controllers, and middleware management |
-| [Http Client](https://www.goravel.dev/digging-deeper/http-client.html) | Make HTTP requests to external APIs and services |
-| [Localization](https://www.goravel.dev/digging-deeper/localization.html) | Multi-language translation and locale management |
-| [Logger](https://www.goravel.dev/the-basics/logging.html) | Application logging to files, console, or external services |
-| [Mail](https://www.goravel.dev/digging-deeper/mail.html) | Send emails via SMTP or queue-based delivery |
-| [Mock](https://www.goravel.dev/testing/mock.html) | Create test mocks for facades and dependencies |
-| [Migrate](https://www.goravel.dev/database/migrations.html) | Version control for database schema changes |
-| [Orm](https://www.goravel.dev/orm/getting-started.html) | Elegant Orm implementation for database operations |
-| [Package Development](https://www.goravel.dev/digging-deeper/package-development.html) | Build reusable packages to extend framework functionality |
-| [Process](https://www.goravel.dev/digging-deeper/process.html) | An expressive and elegant API around Go's standard os/exec package |
-| [Queue](https://www.goravel.dev/digging-deeper/queues.html) | Defer time-consuming tasks to background job processing |
-| [Seeder](https://www.goravel.dev/database/seeding.html) | Populate database tables with test or initial data |
-| [Session](https://www.goravel.dev/the-basics/session.html) | Manage user session data across HTTP requests |
-| [Task Scheduling](https://www.goravel.dev/digging-deeper/task-scheduling.html) | Schedule recurring tasks using cron-like expressions |
-| [Testing](https://www.goravel.dev/testing/getting-started.html) | HTTP testing, mocking, and assertion utilities |
-| [Validation](https://www.goravel.dev/the-basics/validation.html) | Validate incoming request data using rules |
-| [View](https://www.goravel.dev/the-basics/views.html) | Template rendering engine for HTML responses |
-
-## Compare With Laravel
-
-[For Detail](https://www.goravel.dev/prologue/compare-with-laravel.html)
-
-## Roadmap
-
-[For Detail](https://github.com/goravel/goravel/issues?q=is%3Aissue+is%3Aopen)
-
-## Excellent Extend Packages
-
-[For Detail](https://www.goravel.dev/getting-started/packages.html)
-
-## Contributors
-
-This project exists thanks to all the people who contribute, to participate in the contribution, please see [Contribution Guide](https://www.goravel.dev/prologue/contributions.html).
-
-## Sponsor
-
-Better development of the project is inseparable from your support, reward us by [Open Collective](https://opencollective.com/goravel).
-
-<p align="left"><img src="https://www.goravel.dev/reward.png" width="200"></p>
-
-## Group
-
-Welcome more discussion in Discord.
-
-[https://discord.gg/cFc5csczzS](https://discord.gg/cFc5csczzS)
-
-## License
-
-The Goravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Dokumen arsitektur dan spesifikasi lengkap tersedia di [docs/designs/maucasn_v1.md](./docs/designs/maucasn_v1.md).

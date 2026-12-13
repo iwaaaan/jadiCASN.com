@@ -6,23 +6,31 @@ import (
 	"goravel/app/facades"
 )
 
+func envOr(key, fallback string) string {
+	val := facades.Config().EnvString(key)
+	if val == "" {
+		return fallback
+	}
+	return val
+}
+
 func init() {
 	config := facades.Config()
 	config.Add("database", map[string]any{
 		// Default database connection name
-		"default": config.Env("DB_CONNECTION"),
+		"default": envOr("DB_CONNECTION", "postgres"),
 		// Database connections
 		"connections": map[string]any{
 			"postgres": map[string]any{
-				"host":     config.Env("DB_HOST"),
-				"port":     config.Env("DB_PORT"),
-				"database": config.Env("DB_DATABASE"),
-				"username": config.Env("DB_USERNAME"),
-				"password": config.Env("DB_PASSWORD"),
-				"sslmode":  "disable",
+				"host":     envOr("DB_HOST", "127.0.0.1"),
+				"port":     envOr("DB_PORT", "5432"),
+				"database": envOr("DB_DATABASE", "maucasn_dev"),
+				"username": envOr("DB_USERNAME", "iwan"),
+				"password": config.EnvString("DB_PASSWORD"),
+				"sslmode":  envOr("DB_SSLMODE", "disable"),
 				"singular": false,
 				"prefix":   "",
-				"schema":   config.Env("DB_SCHEMA", "public"),
+				"schema":   envOr("DB_SCHEMA", "public"),
 				"via": func() (driver.Driver, error) {
 					return postgresfacades.Postgres("postgres")
 				},

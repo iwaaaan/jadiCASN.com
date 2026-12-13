@@ -30,7 +30,7 @@ func init() {
 				"path":      "storage/logs/goravel.log",
 				"level":     config.Env("LOG_LEVEL", "debug"),
 				"print":     false,
-				"formatter": "text",
+				"formatter": envOr("LOG_FORMAT", "json"),
 			},
 			"daily": map[string]any{
 				"driver":    "daily",
@@ -38,7 +38,7 @@ func init() {
 				"level":     config.Env("LOG_LEVEL", "debug"),
 				"days":      7,
 				"print":     false,
-				"formatter": "text",
+				"formatter": envOr("LOG_FORMAT", "json"),
 			},
 			"otel": map[string]any{
 				"driver":          "otel",

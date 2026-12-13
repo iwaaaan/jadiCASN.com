@@ -2,6 +2,7 @@ package config
 
 import (
 	"goravel/app/facades"
+	"goravel/app/models"
 )
 
 func init() {
@@ -38,6 +39,7 @@ func init() {
 		"providers": map[string]any{
 			"user": map[string]any{
 				"driver": "orm",
+				"model":  &models.User{},
 			},
 		},
 	})
